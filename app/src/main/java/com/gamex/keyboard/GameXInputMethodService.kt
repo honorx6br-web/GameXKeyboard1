@@ -56,7 +56,7 @@ class GameXInputMethodService : InputMethodService() {
 
             val keyView = TextView(this).apply {
                 text = displayKey
-                textSize = if (key.length == 1 && key[0].isDigit()) 21f else 24f
+                textSize = if (key.length == 1 && key[0].isDigit()) 27f else 30f
                 setTextColor(Color.WHITE)
                 typeface = Typeface.DEFAULT_BOLD
                 gravity = Gravity.CENTER
