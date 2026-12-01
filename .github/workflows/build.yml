@@ -8,6 +8,7 @@ on:
 
 jobs:
   build:
+    name: Build Android APK
     runs-on: ubuntu-latest
 
     steps:
@@ -25,11 +26,19 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Check Manifest File
+        run: |
+          echo "Checking AndroidManifest.xml"
+          cat app/src/main/AndroidManifest.xml
+          python3 -c "import xml.etree.ElementTree as ET; ET.parse('app/src/main/AndroidManifest.xml'); print('Manifest XML is valid')"
+
       - name: Build Debug APK
-        run: gradle :app:assembleDebug
+        run: gradle :app:assembleDebug --stacktrace --info
 
       - name: Upload APK
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: GameXKeyboard-debug
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
