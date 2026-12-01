@@ -35,12 +35,11 @@ class GameXInputMethodService : InputMethodService() {
         keyboard.removeAllViews()
 
         if (KeyboardEngine.currentMode == KeyboardMode.LETTERS) {
-            addRow(listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0"), 70)
+            addRow(listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0"), 61)
         }
-
-        KeyboardEngine.getRows().forEach { keys ->
-            addRow(keys, 82)
-        }
+KeyboardEngine.getRows().forEach { keys ->
+    addRow(keys, 73)
+}
     }
 
     private fun addRow(keys: List<String>, keyHeight: Int) {
@@ -56,7 +55,7 @@ class GameXInputMethodService : InputMethodService() {
 
             val keyView = TextView(this).apply {
                 text = displayKey
-                textSize = if (key.length == 1 && key[0].isDigit()) 27f else 30f
+                textSize = if (key.length == 1 && key[0].isDigit()) 30f else 33f
                 setTextColor(Color.WHITE)
                 typeface = Typeface.DEFAULT_BOLD
                 gravity = Gravity.CENTER
