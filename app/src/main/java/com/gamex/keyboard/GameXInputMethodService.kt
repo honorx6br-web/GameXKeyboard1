@@ -4,11 +4,12 @@ package com.gamex.keyboard
 import android.inputmethodservice.InputMethodService
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.TextView
 
 class GameXInputMethodService : InputMethodService() {
 
@@ -24,7 +25,7 @@ class GameXInputMethodService : InputMethodService() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setBackgroundColor(Color.rgb(12, 12, 24))
-            setPadding(dp(6), dp(8), dp(6), dp(8))
+            setPadding(dp(4), dp(6), dp(4), dp(6))
         }
         renderKeyboard()
         return keyboard
@@ -34,11 +35,11 @@ class GameXInputMethodService : InputMethodService() {
         keyboard.removeAllViews()
 
         if (KeyboardEngine.currentMode == KeyboardMode.LETTERS) {
-            addRow(listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0"), 64)
+            addRow(listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0"), 70)
         }
 
         KeyboardEngine.getRows().forEach { keys ->
-            addRow(keys, 72)
+            addRow(keys, 82)
         }
     }
 
@@ -53,34 +54,30 @@ class GameXInputMethodService : InputMethodService() {
                 if (shiftEnabled) key.uppercase() else key.lowercase()
             } else key
 
-            
-val button = Button(this).apply {
-    text = displayKey
-    textSize = if (key.length == 1 && key[0].isDigit()) 21f else 24f
-    setTextColor(Color.WHITE)
-    setBackgroundColor(Color.rgb(35, 35, 65))
-    typeface = Typeface.DEFAULT_BOLD
-    isAllCaps = false
-
-    minimumHeight = 0
-    minimumWidth = 0
-    minHeight = 0
-    minWidth = 0
-
-    setPadding(dp(2), dp(2), dp(2), dp(2))
-
-    layoutParams = LinearLayout.LayoutParams(
-        0,
-        dp(keyHeight),
-        if (key == KeyboardLayout.KEY_SPACE) 4f else 1f
-    ).apply {
-        setMargins(dp(1), dp(2), dp(1), dp(2))
-    }
-
-    setOnClickListener { handleKey(key) }
-}
-
-            row.addView(button)
+            val keyView = TextView(this).apply {
+                text = displayKey
+                textSize = if (key.length == 1 && key[0].isDigit()) 21f else 24f
+                setTextColor(Color.WHITE)
+                typeface = Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER
+                includeFontPadding = false
+                minHeight = 0
+                minWidth = 0
+                setPadding(dp(2), dp(2), dp(2), dp(2))
+                background = GradientDrawable().apply {
+                    setColor(Color.rgb(35, 35, 65))
+                    cornerRadius = dp(12).toFloat()
+                }
+                layoutParams = LinearLayout.LayoutParams(
+                    0,
+                    dp(keyHeight),
+                    if (key == KeyboardLayout.KEY_SPACE) 4f else 1f
+                ).apply {
+                    setMargins(dp(2), dp(3), dp(2), dp(3))
+                }
+                setOnClickListener { handleKey(key) }
+            }
+            row.addView(keyView)
         }
 
         keyboard.addView(
