@@ -1,18 +1,17 @@
-
 package com.gamex.keyboard
 
 object SymbolLayout {
 
     val rows = listOf(
         listOf("~", "`", "|", "•", "√", "π", "÷", "×", "¶", "∆"),
-        listOf("£", "€", "¥", "¢", "^", "°", "=", "{", "}", "\\"),
+        listOf("£", "€", "¥", "¢", "^", "°", "=", "{", "}", "_"),
         listOf("ABC", "<", ">", "[", "]", "⌫"),
         listOf("123", ",", "Space", ".", "↵")
     )
 
     const val KEY_ABC = "ABC"
-    const KEY_NUMBERS = "123"
-    const KEY_DELETE = "⌫"
-    const KEY_SPACE = "Space"
-    const KEY_ENTER = "↵"
+    const val KEY_NUMBERS = "123"
+    const val KEY_DELETE = "⌫"
+    const val KEY_SPACE = "Space"
+    const val KEY_ENTER = "↵"
 }
