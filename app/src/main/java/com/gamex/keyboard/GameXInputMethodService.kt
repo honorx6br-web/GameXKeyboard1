@@ -12,22 +12,24 @@ import android.widget.LinearLayout
 
 class GameXInputMethodService : InputMethodService() {
 
+    private lateinit var keyboard: LinearLayout
+
     override fun onCreateInputView(): View {
-        val keyboard = LinearLayout(this).apply {
+        keyboard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setBackgroundColor(Color.rgb(12, 12, 24))
             setPadding(6, 10, 6, 10)
         }
 
-        val rows = listOf(
-            listOf("Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P"),
-            listOf("A", "S", "D", "F", "G", "H", "J", "K", "L"),
-            listOf("⇧", "Z", "X", "C", "V", "B", "N", "M", "⌫"),
-            listOf("?123", ",", "English", "Space", ".", "↵")
-        )
+        renderKeyboard()
+        return keyboard
+    }
 
-        rows.forEach { keys ->
+    private fun renderKeyboard() {
+        keyboard.removeAllViews()
+
+        KeyboardEngine.getRows().forEach { keys ->
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER
@@ -45,20 +47,11 @@ class GameXInputMethodService : InputMethodService() {
                     layoutParams = LinearLayout.LayoutParams(
                         0,
                         54,
-                        if (key == "Space") 4f else 1f
+                        if (key == KeyboardLayout.KEY_SPACE) 4f else 1f
                     ).apply {
                         setMargins(2, 3, 2, 3)
                     }
-                    setOnClickListener {
-                        val connection = currentInputConnection
-                        when (key) {
-                            "⌫" -> connection?.deleteSurroundingText(1, 0)
-                            "↵" -> connection?.commitText("\n", 1)
-                            "Space" -> connection?.commitText(" ", 1)
-                            "⇧", "?123", "English" -> Unit
-                            else -> connection?.commitText(key, 1)
-                        }
-                    }
+                    setOnClickListener { handleKey(key) }
                 }
                 row.addView(button)
             }
@@ -71,7 +64,24 @@ class GameXInputMethodService : InputMethodService() {
                 )
             )
         }
+    }
 
-        return keyboard
+    private fun handleKey(key: String) {
+        if (KeyboardEngine.handleLayoutKey(key)) {
+            renderKeyboard()
+            return
+        }
+
+        val connection = currentInputConnection ?: return
+        when (key) {
+            KeyboardLayout.KEY_DELETE ->
+                connection.deleteSurroundingText(1, 0)
+            KeyboardLayout.KEY_ENTER ->
+                connection.commitText("\n", 1)
+            KeyboardLayout.KEY_SPACE ->
+                connection.commitText(" ", 1)
+            "⇧" -> Unit
+            else -> connection.commitText(key, 1)
+        }
     }
 }
