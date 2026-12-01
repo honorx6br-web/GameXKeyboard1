@@ -39,17 +39,17 @@ class GameXInputMethodService : InputMethodService() {
                 } else key
                 val button = Button(this).apply {
                     text = displayKey
-                    textSize = 15f
+                    textSize = 19f
                     setTextColor(Color.WHITE)
                     setBackgroundColor(Color.rgb(35, 35, 65))
                     typeface = Typeface.DEFAULT_BOLD
                     isAllCaps = false
-                    setPadding(0, 0, 0, 0)
+                    setPadding(8, 12, 8, 12)
                     layoutParams = LinearLayout.LayoutParams(
                         0,
-                        54,
-                        if (key == KeyboardLayout.KEY_SPACE) 4f else 1f
-                    ).apply { setMargins(2, 3, 2, 3) }
+64,
+if (key == KeyboardLayout.KEY_SPACE) 4f else 1f
+).apply { setMargins(3, 4, 3, 4) }
                     setOnClickListener { handleKey(key) }
                 }
                 row.addView(button)
