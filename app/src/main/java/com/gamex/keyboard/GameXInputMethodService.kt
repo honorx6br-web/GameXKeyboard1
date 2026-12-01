@@ -1,4 +1,3 @@
-
 package com.gamex.keyboard
 
 import android.inputmethodservice.InputMethodService
@@ -15,6 +14,8 @@ class GameXInputMethodService : InputMethodService() {
 
     private lateinit var keyboard: LinearLayout
     private var shiftEnabled = false
+    private var capsLockEnabled = false
+    private var lastShiftTapTime = 0L
 
     private fun dp(value: Int): Int {
         return (value * resources.displayMetrics.density).toInt()
@@ -37,9 +38,10 @@ class GameXInputMethodService : InputMethodService() {
         if (KeyboardEngine.currentMode == KeyboardMode.LETTERS) {
             addRow(listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0"), 61)
         }
-KeyboardEngine.getRows().forEach { keys ->
-    addRow(keys, 73)
-}
+
+        KeyboardEngine.getRows().forEach { keys ->
+            addRow(keys, 73)
+        }
     }
 
     private fun addRow(keys: List<String>, keyHeight: Int) {
@@ -50,7 +52,7 @@ KeyboardEngine.getRows().forEach { keys ->
 
         keys.forEach { key ->
             val displayKey = if (key.length == 1 && key[0].isLetter()) {
-                if (shiftEnabled) key.uppercase() else key.lowercase()
+                if (capsLockEnabled || shiftEnabled) key.uppercase() else key.lowercase()
             } else key
 
             val keyView = TextView(this).apply {
@@ -63,10 +65,17 @@ KeyboardEngine.getRows().forEach { keys ->
                 minHeight = 0
                 minWidth = 0
                 setPadding(dp(2), dp(2), dp(2), dp(2))
+
                 background = GradientDrawable().apply {
-                    setColor(Color.rgb(35, 35, 65))
+                    val keyColor = if (key == "⇧" && (shiftEnabled || capsLockEnabled)) {
+                        Color.rgb(85, 85, 150)
+                    } else {
+                        Color.rgb(35, 35, 65)
+                    }
+                    setColor(keyColor)
                     cornerRadius = dp(12).toFloat()
                 }
+
                 layoutParams = LinearLayout.LayoutParams(
                     0,
                     dp(keyHeight),
@@ -74,8 +83,20 @@ KeyboardEngine.getRows().forEach { keys ->
                 ).apply {
                     setMargins(dp(2), dp(3), dp(2), dp(3))
                 }
-                setOnClickListener { handleKey(key) }
+
+                setOnClickListener {
+                    handleKey(key)
+                }
+
+                if (key == KeyboardLayout.KEY_DELETE) {
+                    setOnLongClickListener {
+                        val connection = currentInputConnection
+                        connection?.deleteSurroundingText(10, 0)
+                        true
+                    }
+                }
             }
+
             row.addView(keyView)
         }
 
@@ -97,24 +118,47 @@ KeyboardEngine.getRows().forEach { keys ->
 
         when (key) {
             "⇧" -> {
-                shiftEnabled = !shiftEnabled
+                val currentTime = System.currentTimeMillis()
+
+                if (currentTime - lastShiftTapTime < 400) {
+                    capsLockEnabled = !capsLockEnabled
+                    shiftEnabled = false
+                } else {
+                    if (capsLockEnabled) {
+                        capsLockEnabled = false
+                        shiftEnabled = false
+                    } else {
+                        shiftEnabled = true
+                    }
+                }
+
+                lastShiftTapTime = currentTime
                 renderKeyboard()
             }
+
             else -> {
                 val connection = currentInputConnection ?: return
+
                 when (key) {
                     KeyboardLayout.KEY_DELETE ->
                         connection.deleteSurroundingText(1, 0)
+
                     KeyboardLayout.KEY_ENTER ->
                         connection.commitText("\n", 1)
+
                     KeyboardLayout.KEY_SPACE ->
                         connection.commitText(" ", 1)
+
                     else -> {
                         val output = if (key.length == 1 && key[0].isLetter()) {
-                            if (shiftEnabled) key.uppercase() else key.lowercase()
+                            if (capsLockEnabled || shiftEnabled) key.uppercase() else key.lowercase()
                         } else key
+
                         connection.commitText(output, 1)
-                        if (shiftEnabled && key.length == 1 && key[0].isLetter()) {
+
+                        if (shiftEnabled && !capsLockEnabled &&
+                            key.length == 1 && key[0].isLetter()
+                        ) {
                             shiftEnabled = false
                             renderKeyboard()
                         }
