@@ -53,23 +53,33 @@ class GameXInputMethodService : InputMethodService() {
                 if (shiftEnabled) key.uppercase() else key.lowercase()
             } else key
 
-            val button = Button(this).apply {
-                text = displayKey
-                textSize = if (key.length == 1 && key[0].isDigit()) 18f else 20f
-                setTextColor(Color.WHITE)
-                setBackgroundColor(Color.rgb(35, 35, 65))
-                typeface = Typeface.DEFAULT_BOLD
-                isAllCaps = false
-                setPadding(0, 0, 0, 0)
-                layoutParams = LinearLayout.LayoutParams(
-                    0,
-                    dp(keyHeight),
-                    if (key == KeyboardLayout.KEY_SPACE) 4f else 1f
-                ).apply {
-                    setMargins(dp(2), dp(2), dp(2), dp(2))
-                }
-                setOnClickListener { handleKey(key) }
-            }
+            
+val button = Button(this).apply {
+    text = displayKey
+    textSize = if (key.length == 1 && key[0].isDigit()) 21f else 24f
+    setTextColor(Color.WHITE)
+    setBackgroundColor(Color.rgb(35, 35, 65))
+    typeface = Typeface.DEFAULT_BOLD
+    isAllCaps = false
+
+    minimumHeight = 0
+    minimumWidth = 0
+    minHeight = 0
+    minWidth = 0
+
+    setPadding(dp(2), dp(2), dp(2), dp(2))
+
+    layoutParams = LinearLayout.LayoutParams(
+        0,
+        dp(keyHeight),
+        if (key == KeyboardLayout.KEY_SPACE) 4f else 1f
+    ).apply {
+        setMargins(dp(1), dp(2), dp(1), dp(2))
+    }
+
+    setOnClickListener { handleKey(key) }
+}
+
             row.addView(button)
         }
 
