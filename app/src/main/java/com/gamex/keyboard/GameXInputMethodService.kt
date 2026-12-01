@@ -13,6 +13,7 @@ import android.widget.LinearLayout
 class GameXInputMethodService : InputMethodService() {
 
     private lateinit var keyboard: LinearLayout
+    private var shiftEnabled = false
 
     override fun onCreateInputView(): View {
         keyboard = LinearLayout(this).apply {
@@ -21,23 +22,23 @@ class GameXInputMethodService : InputMethodService() {
             setBackgroundColor(Color.rgb(12, 12, 24))
             setPadding(6, 10, 6, 10)
         }
-
         renderKeyboard()
         return keyboard
     }
 
     private fun renderKeyboard() {
         keyboard.removeAllViews()
-
         KeyboardEngine.getRows().forEach { keys ->
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER
             }
-
             keys.forEach { key ->
+                val displayKey = if (key.length == 1 && key[0].isLetter()) {
+                    if (shiftEnabled) key.uppercase() else key.lowercase()
+                } else key
                 val button = Button(this).apply {
-                    text = key
+                    text = displayKey
                     textSize = 15f
                     setTextColor(Color.WHITE)
                     setBackgroundColor(Color.rgb(35, 35, 65))
@@ -48,14 +49,11 @@ class GameXInputMethodService : InputMethodService() {
                         0,
                         54,
                         if (key == KeyboardLayout.KEY_SPACE) 4f else 1f
-                    ).apply {
-                        setMargins(2, 3, 2, 3)
-                    }
+                    ).apply { setMargins(2, 3, 2, 3) }
                     setOnClickListener { handleKey(key) }
                 }
                 row.addView(button)
             }
-
             keyboard.addView(
                 row,
                 LinearLayout.LayoutParams(
@@ -68,20 +66,36 @@ class GameXInputMethodService : InputMethodService() {
 
     private fun handleKey(key: String) {
         if (KeyboardEngine.handleLayoutKey(key)) {
+            shiftEnabled = false
             renderKeyboard()
             return
         }
-
-        val connection = currentInputConnection ?: return
         when (key) {
-            KeyboardLayout.KEY_DELETE ->
-                connection.deleteSurroundingText(1, 0)
-            KeyboardLayout.KEY_ENTER ->
-                connection.commitText("\n", 1)
-            KeyboardLayout.KEY_SPACE ->
-                connection.commitText(" ", 1)
-            "⇧" -> Unit
-            else -> connection.commitText(key, 1)
+            "⇧" -> {
+                shiftEnabled = !shiftEnabled
+                renderKeyboard()
+            }
+            else -> {
+                val connection = currentInputConnection ?: return
+                when (key) {
+                    KeyboardLayout.KEY_DELETE ->
+                        connection.deleteSurroundingText(1, 0)
+                    KeyboardLayout.KEY_ENTER ->
+                        connection.commitText("\n", 1)
+                    KeyboardLayout.KEY_SPACE ->
+                        connection.commitText(" ", 1)
+                    else -> {
+                        val output = if (key.length == 1 && key[0].isLetter()) {
+                            if (shiftEnabled) key.uppercase() else key.lowercase()
+                        } else key
+                        connection.commitText(output, 1)
+                        if (shiftEnabled && key.length == 1 && key[0].isLetter()) {
+                            shiftEnabled = false
+                            renderKeyboard()
+                        }
+                    }
+                }
+            }
         }
     }
 }
