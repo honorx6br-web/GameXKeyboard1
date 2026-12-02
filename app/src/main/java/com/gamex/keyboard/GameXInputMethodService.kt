@@ -20,6 +20,10 @@ class GameXInputMethodService : InputMethodService() {
     private lateinit var keyboard: LinearLayout
     private lateinit var suggestionBar: LinearLayout
     private lateinit var clipboardHistory: ClipboardHistory
+    private lateinit var rgbLighting: RgbLighting
+
+    private val rgbKeyViews = mutableListOf<TextView>()
+    private var rgbColor = Color.CYAN
 
     private var shiftEnabled = false
     private var capsLockEnabled = false
@@ -49,6 +53,17 @@ class GameXInputMethodService : InputMethodService() {
         }
     }
 
+    private fun ensureRgbLighting() {
+        if (!::rgbLighting.isInitialized) {
+            rgbLighting = RgbLighting { color ->
+                rgbColor = color
+                updateRgbKeys()
+            }
+            rgbLighting.setEffect(RgbEffect.MIXED)
+            rgbLighting.start()
+        }
+    }
+
     private fun deleteOne() {
         val connection = currentInputConnection ?: return
         val selectedText = connection.getSelectedText(0)
@@ -68,6 +83,7 @@ class GameXInputMethodService : InputMethodService() {
 
     override fun onCreateInputView(): View {
         ensureClipboardHistory()
+        ensureRgbLighting()
 
         keyboard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -83,6 +99,7 @@ class GameXInputMethodService : InputMethodService() {
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         ensureClipboardHistory()
+        ensureRgbLighting()
         clipboardHistory.startMonitoring()
     }
 
@@ -95,6 +112,7 @@ class GameXInputMethodService : InputMethodService() {
 
     private fun renderKeyboard() {
         keyboard.removeAllViews()
+        rgbKeyViews.clear()
 
         addSuggestionBar()
         addToolbar()
@@ -116,6 +134,7 @@ class GameXInputMethodService : InputMethodService() {
     private fun showClipboardPanel() {
         ensureClipboardHistory()
         keyboard.removeAllViews()
+        rgbKeyViews.clear()
 
         val clipboardView = ClipboardLayout.create(
             context = this,
@@ -151,6 +170,45 @@ class GameXInputMethodService : InputMethodService() {
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
         )
+    }
+
+    private fun showRgbPanel() {
+        ensureRgbLighting()
+        keyboard.removeAllViews()
+        rgbKeyViews.clear()
+
+        val rgbView = RgbControls.create(
+            context = this,
+            lighting = rgbLighting,
+            onClose = {
+                renderKeyboard()
+            }
+        )
+
+        keyboard.addView(
+            rgbView,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
+    }
+
+    private fun updateRgbKeys() {
+        if (!::keyboard.isInitialized) return
+
+        rgbKeyViews.forEach { keyView ->
+            val activeShift = keyView.tag as? Boolean ?: false
+
+            keyView.background = GradientDrawable().apply {
+                setColor(
+                    if (activeShift) Color.rgb(85, 85, 150)
+                    else Color.rgb(35, 35, 65)
+                )
+                cornerRadius = dp(8).toFloat()
+                setStroke(dp(2), rgbColor)
+            }
+        }
     }
 
     private fun addSuggestionBar() {
@@ -287,6 +345,20 @@ class GameXInputMethodService : InputMethodService() {
             }
         }
 
+        val rgbButton = TextView(this).apply {
+            text = "🌈"
+            textSize = 23f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(45, 45, 78))
+                cornerRadius = dp(8).toFloat()
+            }
+            setOnClickListener {
+                showRgbPanel()
+            }
+        }
+
         toolbar.addView(
             title,
             LinearLayout.LayoutParams(
@@ -298,6 +370,16 @@ class GameXInputMethodService : InputMethodService() {
 
         toolbar.addView(
             clipboardButton,
+            LinearLayout.LayoutParams(
+                dp(48),
+                dp(43)
+            ).apply {
+                marginEnd = dp(5)
+            }
+        )
+
+        toolbar.addView(
+            rgbButton,
             LinearLayout.LayoutParams(
                 dp(48),
                 dp(43)
@@ -344,16 +426,18 @@ class GameXInputMethodService : InputMethodService() {
                 minWidth = 0
                 setPadding(dp(1), dp(1), dp(1), dp(1))
 
-                background = GradientDrawable().apply {
-                    val activeShift = key == "⇧" &&
-                        (shiftEnabled || capsLockEnabled)
+                val activeShift = key == "⇧" &&
+                    (shiftEnabled || capsLockEnabled)
 
+                tag = activeShift
+
+                background = GradientDrawable().apply {
                     setColor(
                         if (activeShift) Color.rgb(85, 85, 150)
                         else Color.rgb(35, 35, 65)
                     )
-
                     cornerRadius = dp(8).toFloat()
+                    setStroke(dp(2), rgbColor)
                 }
 
                 layoutParams = LinearLayout.LayoutParams(
@@ -404,6 +488,7 @@ class GameXInputMethodService : InputMethodService() {
                 }
             }
 
+            rgbKeyViews.add(keyView)
             row.addView(keyView)
         }
 
@@ -490,6 +575,10 @@ class GameXInputMethodService : InputMethodService() {
 
         if (::clipboardHistory.isInitialized) {
             clipboardHistory.stopMonitoring()
+        }
+
+        if (::rgbLighting.isInitialized) {
+            rgbLighting.release()
         }
 
         super.onDestroy()
