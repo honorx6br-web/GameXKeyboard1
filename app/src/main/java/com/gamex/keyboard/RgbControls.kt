@@ -56,26 +56,26 @@ object RgbControls {
             else "EXISTING GLOW: OFF"
         )
 
-        // RGB TAP WAVE
+        // RGB TAP GLOW
 
-        addLabel(context, root, "TAP ANIMATION")
+        addLabel(context, root, "TAP GLOW")
 
-        val waveButton = makeButton(
+        val tapGlowButton = makeButton(
             context,
-            if (lighting.isTapWaveEnabled()) "RGB TAP WAVE: ON"
-            else "RGB TAP WAVE: OFF"
+            if (lighting.isTapWaveEnabled()) "RGB TAP GLOW: ON"
+            else "RGB TAP GLOW: OFF"
         )
 
-        // Update both buttons
+        // UPDATE BOTH BUTTONS
 
         fun updatePowerButtons() {
             glowButton.text =
                 if (lighting.isEnabled()) "EXISTING GLOW: ON"
                 else "EXISTING GLOW: OFF"
 
-            waveButton.text =
-                if (lighting.isTapWaveEnabled()) "RGB TAP WAVE: ON"
-                else "RGB TAP WAVE: OFF"
+            tapGlowButton.text =
+                if (lighting.isTapWaveEnabled()) "RGB TAP GLOW: ON"
+                else "RGB TAP GLOW: OFF"
         }
 
         glowButton.setOnClickListener {
@@ -83,13 +83,13 @@ object RgbControls {
             updatePowerButtons()
         }
 
-        waveButton.setOnClickListener {
+        tapGlowButton.setOnClickListener {
             lighting.setTapWaveEnabled(!lighting.isTapWaveEnabled())
             updatePowerButtons()
         }
 
         root.addView(glowButton, fullWidthParams(context))
-        root.addView(waveButton, fullWidthParams(context))
+        root.addView(tapGlowButton, fullWidthParams(context))
 
         // LIGHTING EFFECT
 
