@@ -23,16 +23,27 @@ class GameXInputMethodService : InputMethodService() {
     private val deleteHandler = Handler(Looper.getMainLooper())
     private var deleteLongPressStarted = false
 
+    private fun deleteOne() {
+        val connection = currentInputConnection ?: return
+        val selectedText = connection.getSelectedText(0)
+
+        if (!selectedText.isNullOrEmpty()) {
+            connection.commitText("", 1)
+        } else {
+            connection.deleteSurroundingText(1, 0)
+        }
+    }
+
     private val deleteStartRunnable = Runnable {
         deleteLongPressStarted = true
-        currentInputConnection?.deleteSurroundingText(1, 0)
+        deleteOne()
         deleteHandler.postDelayed(deleteRunnable, 60)
     }
 
     private val deleteRunnable = object : Runnable {
         override fun run() {
             if (deleteLongPressStarted) {
-                currentInputConnection?.deleteSurroundingText(1, 0)
+                deleteOne()
                 deleteHandler.postDelayed(this, 60)
             }
         }
@@ -63,12 +74,12 @@ class GameXInputMethodService : InputMethodService() {
         if (KeyboardEngine.currentMode == KeyboardMode.LETTERS) {
             addRow(
                 listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0"),
-                55
+                66
             )
         }
 
         KeyboardEngine.getRows().forEach { keys ->
-            addRow(keys, 55)
+            addRow(keys, 66)
         }
     }
 
@@ -86,7 +97,7 @@ class GameXInputMethodService : InputMethodService() {
             bar,
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(45)
+                dp(54)
             )
         )
     }
@@ -118,7 +129,7 @@ class GameXInputMethodService : InputMethodService() {
             toolbar,
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(43)
+                dp(52)
             )
         )
     }
@@ -168,7 +179,7 @@ class GameXInputMethodService : InputMethodService() {
 
                 layoutParams = LinearLayout.LayoutParams(
                     0,
-                    dp(48),
+                    dp(58),
                     keyWeight(key)
                 ).apply {
                     setMargins(dp(2), dp(3), dp(2), dp(3))
@@ -197,8 +208,7 @@ class GameXInputMethodService : InputMethodService() {
                                 if (!deleteLongPressStarted &&
                                     event.action == MotionEvent.ACTION_UP
                                 ) {
-                                    currentInputConnection
-                                        ?.deleteSurroundingText(1, 0)
+                                    deleteOne()
                                 }
 
                                 deleteLongPressStarted = false
@@ -259,7 +269,7 @@ class GameXInputMethodService : InputMethodService() {
 
                 when (key) {
                     KeyboardLayout.KEY_DELETE ->
-                        connection.deleteSurroundingText(1, 0)
+                        deleteOne()
 
                     KeyboardLayout.KEY_ENTER ->
                         connection.commitText("\n", 1)
