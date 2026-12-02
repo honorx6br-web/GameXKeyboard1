@@ -1,10 +1,16 @@
-
 package com.gamex.keyboard
 
 import android.inputmethodservice.InputMethodService
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.RadialGradient
+import android.graphics.Shader
+import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.Drawable
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
@@ -122,7 +128,10 @@ class GameXInputMethodService : InputMethodService() {
         return keyboard
     }
 
-    override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
+    override fun onStartInputView(
+        info: EditorInfo,
+        restarting: Boolean
+    ) {
         super.onStartInputView(info, restarting)
         ensureClipboardHistory()
         ensureRgbLighting()
@@ -137,11 +146,13 @@ class GameXInputMethodService : InputMethodService() {
     }
 
     private fun renderKeyboard() {
+
         if (::rgbLighting.isInitialized) {
             rgbLighting.stopTapWave()
         }
 
         keyboard.removeAllViews()
+
         rgbKeyViews.clear()
         rgbKeyPositions.clear()
         rgbWaveColors.clear()
@@ -178,25 +189,31 @@ class GameXInputMethodService : InputMethodService() {
         val clipboardView = ClipboardLayout.create(
             context = this,
             items = clipboardHistory.getItems(),
+
             onPaste = { text ->
                 val connection = currentInputConnection
+
                 if (connection != null) {
                     connection.commitText(text, 1)
                     renderKeyboard()
                 }
             },
+
             onPin = { text ->
                 clipboardHistory.togglePin(text)
                 showClipboardPanel()
             },
+
             onDelete = { text ->
                 clipboardHistory.delete(text)
                 showClipboardPanel()
             },
+
             onClear = {
                 clipboardHistory.clearUnpinned()
                 showClipboardPanel()
             },
+
             onClose = {
                 renderKeyboard()
             }
@@ -238,6 +255,8 @@ class GameXInputMethodService : InputMethodService() {
         )
     }
 
+    // RGB KEY RENDERING
+
     private fun updateRgbKeys() {
         if (!::keyboard.isInitialized) return
 
@@ -253,49 +272,169 @@ class GameXInputMethodService : InputMethodService() {
 
             val waveColor = rgbWaveColors[index]
 
-            val fillColor = if (waveColor != null) {
-                blendColors(baseColor, waveColor, 0.35f)
-            } else {
-                baseColor
-            }
-
-            keyView.background = GradientDrawable().apply {
-                setColor(fillColor)
-                cornerRadius = dp(8).toFloat()
-
-                setStroke(
-                    if (waveColor != null) dp(3) else dp(2),
-                    waveColor ?: rgbColor
-                )
-            }
+            keyView.background = RgbKeyDrawable(
+                baseColor = baseColor,
+                waveColor = waveColor,
+                normalBorder = rgbColor,
+                cornerRadius = dp(8).toFloat(),
+                borderWidth = dp(2).toFloat()
+            )
         }
     }
 
-    private fun blendColors(
-        baseColor: Int,
-        waveColor: Int,
-        amount: Float
-    ): Int {
+    // Soft Radial RGB Key Drawable
 
-        val red = (
-            Color.red(baseColor) * (1f - amount) +
-            Color.red(waveColor) * amount
-        ).toInt()
+    private class RgbKeyDrawable(
+        private val baseColor: Int,
+        private val waveColor: Int?,
+        private val normalBorder: Int,
+        private val cornerRadius: Float,
+        private val borderWidth: Float
+    ) : Drawable() {
 
-        val green = (
-            Color.green(baseColor) * (1f - amount) +
-            Color.green(waveColor) * amount
-        ).toInt()
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
-        val blue = (
-            Color.blue(baseColor) * (1f - amount) +
-            Color.blue(waveColor) * amount
-        ).toInt()
+        override fun draw(canvas: Canvas) {
 
-        return Color.rgb(red, green, blue)
+            val rect = RectF(bounds)
+
+            if (rect.isEmpty) return
+
+            // Base key background
+
+            paint.style = Paint.Style.FILL
+            paint.shader = null
+            paint.alpha = 255
+            paint.colorFilter = null
+            paint.color = baseColor
+
+            canvas.drawRoundRect(
+                rect,
+                cornerRadius,
+                cornerRadius,
+                paint
+            )
+
+            if (waveColor != null) {
+
+                val hsv = FloatArray(3)
+                Color.colorToHSV(waveColor, hsv)
+
+                val intensity = hsv[2].coerceIn(0f, 1f)
+
+                hsv[2] = 1f
+
+                val brightColor = Color.HSVToColor(hsv)
+
+                val centerAlpha =
+                    (intensity * 235f).toInt().coerceIn(0, 255)
+
+                val centerColor = Color.argb(
+                    centerAlpha,
+                    Color.red(brightColor),
+                    Color.green(brightColor),
+                    Color.blue(brightColor)
+                )
+
+                val middleColor = Color.argb(
+                    (centerAlpha * 0.45f).toInt(),
+                    Color.red(brightColor),
+                    Color.green(brightColor),
+                    Color.blue(brightColor)
+                )
+
+                val transparentColor = Color.argb(
+                    0,
+                    Color.red(brightColor),
+                    Color.green(brightColor),
+                    Color.blue(brightColor)
+                )
+
+                // Radial Gradient
+
+                paint.shader = RadialGradient(
+                    rect.centerX(),
+                    rect.centerY(),
+                    minOf(rect.width(), rect.height()) * 0.85f,
+
+                    intArrayOf(
+                        centerColor,
+                        middleColor,
+                        transparentColor
+                    ),
+
+                    floatArrayOf(
+                        0f,
+                        0.55f,
+                        1f
+                    ),
+
+                    Shader.TileMode.CLAMP
+                )
+
+                paint.style = Paint.Style.FILL
+
+                canvas.drawRoundRect(
+                    rect,
+                    cornerRadius,
+                    cornerRadius,
+                    paint
+                )
+
+                paint.shader = null
+
+                // RGB Border
+
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = borderWidth * 1.5f
+
+                paint.color = Color.argb(
+                    centerAlpha,
+                    Color.red(brightColor),
+                    Color.green(brightColor),
+                    Color.blue(brightColor)
+                )
+
+            } else {
+
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = borderWidth
+                paint.color = normalBorder
+            }
+
+            canvas.drawRoundRect(
+                rect,
+                cornerRadius,
+                cornerRadius,
+                paint
+            )
+
+            paint.style = Paint.Style.FILL
+            paint.shader = null
+        }
+
+        override fun setAlpha(alpha: Int) {
+            paint.alpha = alpha
+            invalidateSelf()
+        }
+
+        override fun setColorFilter(
+            colorFilter: android.graphics.ColorFilter?
+        ) {
+            paint.colorFilter = colorFilter
+            invalidateSelf()
+        }
+
+        @Deprecated("Deprecated in Java")
+        override fun getOpacity(): Int {
+            return PixelFormat.TRANSLUCENT
+        }
     }
 
+    // SUGGESTION BAR
+
     private fun addSuggestionBar() {
+
         suggestionBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -326,6 +465,7 @@ class GameXInputMethodService : InputMethodService() {
         }
 
         if (suggestions.isEmpty()) {
+
             val placeholder = TextView(this).apply {
                 text = "Suggestions"
                 textSize = 14f
@@ -346,6 +486,7 @@ class GameXInputMethodService : InputMethodService() {
         }
 
         suggestions.forEach { suggestion ->
+
             val suggestionView = TextView(this).apply {
                 text = suggestion
                 textSize = 16f
@@ -373,8 +514,8 @@ class GameXInputMethodService : InputMethodService() {
     private fun getCurrentWord(): String {
         val connection = currentInputConnection ?: return ""
 
-        val beforeCursor = connection.getTextBeforeCursor(50, 0)?.toString()
-            ?: return ""
+        val beforeCursor = connection.getTextBeforeCursor(50, 0)
+            ?.toString() ?: return ""
 
         return Regex("[A-Za-z]+$")
             .find(beforeCursor)
@@ -382,6 +523,7 @@ class GameXInputMethodService : InputMethodService() {
     }
 
     private fun replaceCurrentWord(replacement: String) {
+
         val connection = currentInputConnection ?: return
         val currentWord = getCurrentWord()
 
@@ -399,7 +541,10 @@ class GameXInputMethodService : InputMethodService() {
         refreshSuggestions()
     }
 
+    // TOOLBAR
+
     private fun addToolbar() {
+
         val toolbar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -416,6 +561,7 @@ class GameXInputMethodService : InputMethodService() {
         }
 
         val clipboardButton = TextView(this).apply {
+
             text = "📋"
             textSize = 23f
             gravity = Gravity.CENTER
@@ -432,6 +578,7 @@ class GameXInputMethodService : InputMethodService() {
         }
 
         val rgbButton = TextView(this).apply {
+
             text = "🌈"
             textSize = 23f
             gravity = Gravity.CENTER
@@ -483,10 +630,16 @@ class GameXInputMethodService : InputMethodService() {
         )
     }
 
+    // KEYBOARD ROW
+
     private fun keyWeight(key: String): Float {
         return when (key) {
             KeyboardLayout.KEY_SPACE -> 4f
-            KeyboardLayout.KEY_DELETE, KeyboardLayout.KEY_ENTER, "⇧" -> 1.5f
+
+            KeyboardLayout.KEY_DELETE,
+            KeyboardLayout.KEY_ENTER,
+            "⇧" -> 1.5f
+
             else -> 1f
         }
     }
@@ -502,10 +655,16 @@ class GameXInputMethodService : InputMethodService() {
 
         keys.forEachIndexed { columnIndex, key ->
 
-            val displayKey = if (key.length == 1 && key[0].isLetter()) {
-                if (capsLockEnabled || shiftEnabled) key.uppercase()
-                else key.lowercase()
-            } else key
+            val displayKey =
+                if (key.length == 1 && key[0].isLetter()) {
+                    if (capsLockEnabled || shiftEnabled) {
+                        key.uppercase()
+                    } else {
+                        key.lowercase()
+                    }
+                } else {
+                    key
+                }
 
             val keyView = TextView(this).apply {
 
@@ -519,6 +678,7 @@ class GameXInputMethodService : InputMethodService() {
                 typeface = Typeface.DEFAULT_BOLD
                 gravity = Gravity.CENTER
                 includeFontPadding = false
+
                 minHeight = 0
                 minWidth = 0
 
@@ -529,22 +689,29 @@ class GameXInputMethodService : InputMethodService() {
 
                 tag = activeShift
 
-                background = GradientDrawable().apply {
-                    setColor(
-                        if (activeShift) Color.rgb(85, 85, 150)
-                        else Color.rgb(35, 35, 65)
-                    )
-
-                    cornerRadius = dp(8).toFloat()
-                    setStroke(dp(2), rgbColor)
-                }
+                background = RgbKeyDrawable(
+                    baseColor = if (activeShift) {
+                        Color.rgb(85, 85, 150)
+                    } else {
+                        Color.rgb(35, 35, 65)
+                    },
+                    waveColor = null,
+                    normalBorder = rgbColor,
+                    cornerRadius = dp(8).toFloat(),
+                    borderWidth = dp(2).toFloat()
+                )
 
                 layoutParams = LinearLayout.LayoutParams(
                     0,
                     dp(64),
                     keyWeight(key)
                 ).apply {
-                    setMargins(dp(2), dp(3), dp(2), dp(3))
+                    setMargins(
+                        dp(2),
+                        dp(3),
+                        dp(2),
+                        dp(3)
+                    )
                 }
 
                 if (key == KeyboardLayout.KEY_DELETE) {
@@ -559,8 +726,13 @@ class GameXInputMethodService : InputMethodService() {
 
                                 deleteLongPressStarted = false
 
-                                deleteHandler.removeCallbacks(deleteStartRunnable)
-                                deleteHandler.removeCallbacks(deleteRunnable)
+                                deleteHandler.removeCallbacks(
+                                    deleteStartRunnable
+                                )
+
+                                deleteHandler.removeCallbacks(
+                                    deleteRunnable
+                                )
 
                                 deleteHandler.postDelayed(
                                     deleteStartRunnable,
@@ -573,8 +745,13 @@ class GameXInputMethodService : InputMethodService() {
                             MotionEvent.ACTION_UP,
                             MotionEvent.ACTION_CANCEL -> {
 
-                                deleteHandler.removeCallbacks(deleteStartRunnable)
-                                deleteHandler.removeCallbacks(deleteRunnable)
+                                deleteHandler.removeCallbacks(
+                                    deleteStartRunnable
+                                )
+
+                                deleteHandler.removeCallbacks(
+                                    deleteRunnable
+                                )
 
                                 if (
                                     !deleteLongPressStarted &&
@@ -584,6 +761,7 @@ class GameXInputMethodService : InputMethodService() {
                                 }
 
                                 deleteLongPressStarted = false
+
                                 true
                             }
 
@@ -601,6 +779,7 @@ class GameXInputMethodService : InputMethodService() {
             }
 
             rgbKeyViews.add(keyView)
+
             rgbKeyPositions.add(
                 Pair(currentRowIndex, columnIndex)
             )
@@ -619,6 +798,8 @@ class GameXInputMethodService : InputMethodService() {
         )
     }
 
+    // KEY HANDLING
+
     private fun handleKey(key: String) {
 
         if (KeyboardEngine.handleLayoutKey(key)) {
@@ -634,9 +815,12 @@ class GameXInputMethodService : InputMethodService() {
                 val currentTime = System.currentTimeMillis()
 
                 if (currentTime - lastShiftTapTime < 400) {
+
                     capsLockEnabled = !capsLockEnabled
                     shiftEnabled = false
+
                 } else {
+
                     if (capsLockEnabled) {
                         capsLockEnabled = false
                         shiftEnabled = false
@@ -646,6 +830,7 @@ class GameXInputMethodService : InputMethodService() {
                 }
 
                 lastShiftTapTime = currentTime
+
                 renderKeyboard()
             }
 
@@ -669,12 +854,16 @@ class GameXInputMethodService : InputMethodService() {
 
                     else -> {
 
-                        val output = if (
-                            key.length == 1 && key[0].isLetter()
-                        ) {
-                            if (capsLockEnabled || shiftEnabled) key.uppercase()
-                            else key.lowercase()
-                        } else key
+                        val output =
+                            if (key.length == 1 && key[0].isLetter()) {
+                                if (capsLockEnabled || shiftEnabled) {
+                                    key.uppercase()
+                                } else {
+                                    key.lowercase()
+                                }
+                            } else {
+                                key
+                            }
 
                         connection.commitText(output, 1)
 
@@ -694,6 +883,8 @@ class GameXInputMethodService : InputMethodService() {
             }
         }
     }
+
+    // DESTROY
 
     override fun onDestroy() {
 
