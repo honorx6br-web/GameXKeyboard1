@@ -1,4 +1,3 @@
-
 package com.gamex.keyboard
 
 import android.inputmethodservice.InputMethodService
@@ -22,11 +21,17 @@ class GameXInputMethodService : InputMethodService() {
     private var lastShiftTapTime = 0L
 
     private val deleteHandler = Handler(Looper.getMainLooper())
-    private var deleteRepeating = false
+    private var deleteLongPressStarted = false
+
+    private val deleteStartRunnable = Runnable {
+        deleteLongPressStarted = true
+        currentInputConnection?.deleteSurroundingText(1, 0)
+        deleteHandler.postDelayed(deleteRunnable, 60)
+    }
 
     private val deleteRunnable = object : Runnable {
         override fun run() {
-            if (deleteRepeating) {
+            if (deleteLongPressStarted) {
                 currentInputConnection?.deleteSurroundingText(1, 0)
                 deleteHandler.postDelayed(this, 60)
             }
@@ -42,8 +47,9 @@ class GameXInputMethodService : InputMethodService() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setBackgroundColor(Color.rgb(12, 12, 24))
-            setPadding(dp(4), dp(6), dp(4), dp(6))
+            setPadding(dp(3), 0, dp(3), 0)
         }
+
         renderKeyboard()
         return keyboard
     }
@@ -51,16 +57,81 @@ class GameXInputMethodService : InputMethodService() {
     private fun renderKeyboard() {
         keyboard.removeAllViews()
 
+        addSuggestionBar()
+        addToolbar()
+
         if (KeyboardEngine.currentMode == KeyboardMode.LETTERS) {
-            addRow(listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0"), 61)
+            addRow(
+                listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0"),
+                55
+            )
         }
 
         KeyboardEngine.getRows().forEach { keys ->
-            addRow(keys, 73)
+            addRow(keys, 55)
         }
     }
 
-    private fun addRow(keys: List<String>, keyHeight: Int) {
+    private fun addSuggestionBar() {
+        val bar = TextView(this).apply {
+            text = "Suggestions"
+            textSize = 14f
+            setTextColor(Color.LTGRAY)
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(10), 0, dp(10), 0)
+            setBackgroundColor(Color.rgb(18, 18, 32))
+        }
+
+        keyboard.addView(
+            bar,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(45)
+            )
+        )
+    }
+
+    private fun addToolbar() {
+        val toolbar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setBackgroundColor(Color.rgb(22, 22, 38))
+        }
+
+        val title = TextView(this).apply {
+            text = "GameX Keyboard"
+            textSize = 15f
+            setTextColor(Color.WHITE)
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+        }
+
+        toolbar.addView(
+            title,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
+
+        keyboard.addView(
+            toolbar,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(43)
+            )
+        )
+    }
+
+    private fun keyWeight(key: String): Float {
+        return when (key) {
+            KeyboardLayout.KEY_SPACE -> 4f
+            KeyboardLayout.KEY_DELETE, KeyboardLayout.KEY_ENTER, "⇧" -> 1.5f
+            else -> 1f
+        }
+    }
+
+    private fun addRow(keys: List<String>, rowHeight: Int) {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -68,34 +139,37 @@ class GameXInputMethodService : InputMethodService() {
 
         keys.forEach { key ->
             val displayKey = if (key.length == 1 && key[0].isLetter()) {
-                if (capsLockEnabled || shiftEnabled) key.uppercase() else key.lowercase()
+                if (capsLockEnabled || shiftEnabled) key.uppercase()
+                else key.lowercase()
             } else key
 
             val keyView = TextView(this).apply {
                 text = displayKey
-                textSize = if (key.length == 1 && key[0].isDigit()) 30f else 33f
+                textSize = if (key.length == 1 && key[0].isDigit()) 26f else 25f
                 setTextColor(Color.WHITE)
                 typeface = Typeface.DEFAULT_BOLD
                 gravity = Gravity.CENTER
                 includeFontPadding = false
                 minHeight = 0
                 minWidth = 0
-                setPadding(dp(2), dp(2), dp(2), dp(2))
+                setPadding(dp(1), dp(1), dp(1), dp(1))
 
                 background = GradientDrawable().apply {
-                    val keyColor = if (key == "⇧" && (shiftEnabled || capsLockEnabled)) {
-                        Color.rgb(85, 85, 150)
-                    } else {
-                        Color.rgb(35, 35, 65)
-                    }
-                    setColor(keyColor)
-                    cornerRadius = dp(12).toFloat()
+                    val activeShift = key == "⇧" &&
+                        (shiftEnabled || capsLockEnabled)
+
+                    setColor(
+                        if (activeShift) Color.rgb(85, 85, 150)
+                        else Color.rgb(35, 35, 65)
+                    )
+
+                    cornerRadius = dp(8).toFloat()
                 }
 
                 layoutParams = LinearLayout.LayoutParams(
                     0,
-                    dp(keyHeight),
-                    if (key == KeyboardLayout.KEY_SPACE) 4f else 1f
+                    dp(48),
+                    keyWeight(key)
                 ).apply {
                     setMargins(dp(2), dp(3), dp(2), dp(3))
                 }
@@ -104,22 +178,30 @@ class GameXInputMethodService : InputMethodService() {
                     setOnTouchListener { _, event ->
                         when (event.action) {
                             MotionEvent.ACTION_DOWN -> {
-                                deleteRepeating = false
+                                deleteLongPressStarted = false
+                                deleteHandler.removeCallbacks(deleteStartRunnable)
                                 deleteHandler.removeCallbacks(deleteRunnable)
-                                deleteHandler.postDelayed({
-                                    deleteRepeating = true
-                                    deleteRunnable.run()
-                                }, 350)
+
+                                deleteHandler.postDelayed(
+                                    deleteStartRunnable,
+                                    350
+                                )
                                 true
                             }
 
-                            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                                val wasRepeating = deleteRepeating
-                                deleteRepeating = false
+                            MotionEvent.ACTION_UP,
+                            MotionEvent.ACTION_CANCEL -> {
+                                deleteHandler.removeCallbacks(deleteStartRunnable)
                                 deleteHandler.removeCallbacks(deleteRunnable)
-                                if (!wasRepeating && event.action == MotionEvent.ACTION_UP) {
-                                    currentInputConnection?.deleteSurroundingText(1, 0)
+
+                                if (!deleteLongPressStarted &&
+                                    event.action == MotionEvent.ACTION_UP
+                                ) {
+                                    currentInputConnection
+                                        ?.deleteSurroundingText(1, 0)
                                 }
+
+                                deleteLongPressStarted = false
                                 true
                             }
 
@@ -127,7 +209,9 @@ class GameXInputMethodService : InputMethodService() {
                         }
                     }
                 } else {
-                    setOnClickListener { handleKey(key) }
+                    setOnClickListener {
+                        handleKey(key)
+                    }
                 }
             }
 
@@ -138,7 +222,7 @@ class GameXInputMethodService : InputMethodService() {
             row,
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
+                dp(rowHeight)
             )
         )
     }
@@ -184,8 +268,11 @@ class GameXInputMethodService : InputMethodService() {
                         connection.commitText(" ", 1)
 
                     else -> {
-                        val output = if (key.length == 1 && key[0].isLetter()) {
-                            if (capsLockEnabled || shiftEnabled) key.uppercase() else key.lowercase()
+                        val output = if (
+                            key.length == 1 && key[0].isLetter()
+                        ) {
+                            if (capsLockEnabled || shiftEnabled) key.uppercase()
+                            else key.lowercase()
                         } else key
 
                         connection.commitText(output, 1)
@@ -203,7 +290,8 @@ class GameXInputMethodService : InputMethodService() {
     }
 
     override fun onDestroy() {
-        deleteRepeating = false
+        deleteLongPressStarted = false
+        deleteHandler.removeCallbacks(deleteStartRunnable)
         deleteHandler.removeCallbacks(deleteRunnable)
         super.onDestroy()
     }
