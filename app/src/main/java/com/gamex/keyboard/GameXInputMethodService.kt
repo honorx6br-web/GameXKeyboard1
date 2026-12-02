@@ -1,10 +1,14 @@
+
 package com.gamex.keyboard
 
 import android.inputmethodservice.InputMethodService
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
@@ -16,6 +20,18 @@ class GameXInputMethodService : InputMethodService() {
     private var shiftEnabled = false
     private var capsLockEnabled = false
     private var lastShiftTapTime = 0L
+
+    private val deleteHandler = Handler(Looper.getMainLooper())
+    private var deleteRepeating = false
+
+    private val deleteRunnable = object : Runnable {
+        override fun run() {
+            if (deleteRepeating) {
+                currentInputConnection?.deleteSurroundingText(1, 0)
+                deleteHandler.postDelayed(this, 60)
+            }
+        }
+    }
 
     private fun dp(value: Int): Int {
         return (value * resources.displayMetrics.density).toInt()
@@ -84,16 +100,34 @@ class GameXInputMethodService : InputMethodService() {
                     setMargins(dp(2), dp(3), dp(2), dp(3))
                 }
 
-                setOnClickListener {
-                    handleKey(key)
-                }
-
                 if (key == KeyboardLayout.KEY_DELETE) {
-                    setOnLongClickListener {
-                        val connection = currentInputConnection
-                        connection?.deleteSurroundingText(10, 0)
-                        true
+                    setOnTouchListener { _, event ->
+                        when (event.action) {
+                            MotionEvent.ACTION_DOWN -> {
+                                deleteRepeating = false
+                                deleteHandler.removeCallbacks(deleteRunnable)
+                                deleteHandler.postDelayed({
+                                    deleteRepeating = true
+                                    deleteRunnable.run()
+                                }, 350)
+                                true
+                            }
+
+                            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                                val wasRepeating = deleteRepeating
+                                deleteRepeating = false
+                                deleteHandler.removeCallbacks(deleteRunnable)
+                                if (!wasRepeating && event.action == MotionEvent.ACTION_UP) {
+                                    currentInputConnection?.deleteSurroundingText(1, 0)
+                                }
+                                true
+                            }
+
+                            else -> true
+                        }
                     }
+                } else {
+                    setOnClickListener { handleKey(key) }
                 }
             }
 
@@ -166,5 +200,11 @@ class GameXInputMethodService : InputMethodService() {
                 }
             }
         }
+    }
+
+    override fun onDestroy() {
+        deleteRepeating = false
+        deleteHandler.removeCallbacks(deleteRunnable)
+        super.onDestroy()
     }
 }
