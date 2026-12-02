@@ -23,12 +23,7 @@ object RgbControls {
         val root = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(
-                dp(context, 14),
-                dp(context, 10),
-                dp(context, 14),
-                dp(context, 10)
-            )
+            setPadding(dp(context, 14), dp(context, 10), dp(context, 14), dp(context, 10))
             setBackgroundColor(Color.rgb(15, 15, 28))
         }
 
@@ -47,84 +42,53 @@ object RgbControls {
         val close = makeButton(context, "✕")
         close.setOnClickListener { onClose() }
 
-        header.addView(
-            title,
-            LinearLayout.LayoutParams(0, dp(context, 44), 1f)
-        )
-
+        header.addView(title, LinearLayout.LayoutParams(0, dp(context, 44), 1f))
         header.addView(close, buttonParams(context))
         root.addView(header)
 
-        // EXISTING GLOW BUTTON
+        // EXISTING GLOW
 
         addLabel(context, root, "EXISTING GLOW")
 
         val glowButton = makeButton(
             context,
-            if (lighting.isEnabled()) {
-                "EXISTING GLOW: ON"
-            } else {
-                "EXISTING GLOW: OFF"
-            }
+            if (lighting.isEnabled()) "EXISTING GLOW: ON"
+            else "EXISTING GLOW: OFF"
         )
 
-        glowButton.setOnClickListener {
-
-            val newState = !lighting.isEnabled()
-
-            lighting.setEnabled(newState)
-
-            glowButton.text =
-                if (lighting.isEnabled()) {
-                    "EXISTING GLOW: ON"
-                } else {
-                    "EXISTING GLOW: OFF"
-                }
-
-            waveButton.text =
-                if (lighting.isTapWaveEnabled()) {
-                    "RGB TAP WAVE: ON"
-                } else {
-                    "RGB TAP WAVE: OFF"
-                }
-        }
-
-        root.addView(glowButton, fullWidthParams(context))
-
-        // RGB TAP WAVE BUTTON
+        // RGB TAP WAVE
 
         addLabel(context, root, "TAP ANIMATION")
 
         val waveButton = makeButton(
             context,
-            if (lighting.isTapWaveEnabled()) {
-                "RGB TAP WAVE: ON"
-            } else {
-                "RGB TAP WAVE: OFF"
-            }
+            if (lighting.isTapWaveEnabled()) "RGB TAP WAVE: ON"
+            else "RGB TAP WAVE: OFF"
         )
 
-        waveButton.setOnClickListener {
+        // Update both buttons
 
-            val newState = !lighting.isTapWaveEnabled()
-
-            lighting.setTapWaveEnabled(newState)
+        fun updatePowerButtons() {
+            glowButton.text =
+                if (lighting.isEnabled()) "EXISTING GLOW: ON"
+                else "EXISTING GLOW: OFF"
 
             waveButton.text =
-                if (lighting.isTapWaveEnabled()) {
-                    "RGB TAP WAVE: ON"
-                } else {
-                    "RGB TAP WAVE: OFF"
-                }
-
-            glowButton.text =
-                if (lighting.isEnabled()) {
-                    "EXISTING GLOW: ON"
-                } else {
-                    "EXISTING GLOW: OFF"
-                }
+                if (lighting.isTapWaveEnabled()) "RGB TAP WAVE: ON"
+                else "RGB TAP WAVE: OFF"
         }
 
+        glowButton.setOnClickListener {
+            lighting.setEnabled(!lighting.isEnabled())
+            updatePowerButtons()
+        }
+
+        waveButton.setOnClickListener {
+            lighting.setTapWaveEnabled(!lighting.isTapWaveEnabled())
+            updatePowerButtons()
+        }
+
+        root.addView(glowButton, fullWidthParams(context))
         root.addView(waveButton, fullWidthParams(context))
 
         // LIGHTING EFFECT
@@ -144,7 +108,6 @@ object RgbControls {
         )
 
         effectButtons.forEach { (label, effect) ->
-
             val button = makeButton(context, label)
 
             button.setOnClickListener {
@@ -153,17 +116,8 @@ object RgbControls {
 
             effects.addView(
                 button,
-                LinearLayout.LayoutParams(
-                    0,
-                    dp(context, 42),
-                    1f
-                ).apply {
-                    setMargins(
-                        dp(context, 2),
-                        0,
-                        dp(context, 2),
-                        0
-                    )
+                LinearLayout.LayoutParams(0, dp(context, 42), 1f).apply {
+                    setMargins(dp(context, 2), 0, dp(context, 2), 0)
                 }
             )
         }
@@ -183,38 +137,23 @@ object RgbControls {
         root.addView(speedValue)
 
         val speedBar = SeekBar(context).apply {
-
             max = 275
+            progress = ((lighting.getSpeed() - 0.25f) * 100).toInt()
 
-            progress = (
-                (lighting.getSpeed() - 0.25f) * 100
-            ).toInt()
-
-            setOnSeekBarChangeListener(
-                object : SeekBar.OnSeekBarChangeListener {
-
-                    override fun onProgressChanged(
-                        seekBar: SeekBar?,
-                        progress: Int,
-                        fromUser: Boolean
-                    ) {
-                        val value = 0.25f + progress / 100f
-
-                        lighting.setSpeed(value)
-
-                        speedValue.text =
-                            "${(value * 100).toInt()}%"
-                    }
-
-                    override fun onStartTrackingTouch(
-                        seekBar: SeekBar?
-                    ) {}
-
-                    override fun onStopTrackingTouch(
-                        seekBar: SeekBar?
-                    ) {}
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(
+                    seekBar: SeekBar?,
+                    progress: Int,
+                    fromUser: Boolean
+                ) {
+                    val value = 0.25f + progress / 100f
+                    lighting.setSpeed(value)
+                    speedValue.text = "${(value * 100).toInt()}%"
                 }
-            )
+
+                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+            })
         }
 
         root.addView(speedBar)
@@ -232,38 +171,23 @@ object RgbControls {
         root.addView(brightnessValue)
 
         val brightnessBar = SeekBar(context).apply {
-
             max = 90
+            progress = ((lighting.getBrightness() - 0.1f) * 100).toInt()
 
-            progress = (
-                (lighting.getBrightness() - 0.1f) * 100
-            ).toInt()
-
-            setOnSeekBarChangeListener(
-                object : SeekBar.OnSeekBarChangeListener {
-
-                    override fun onProgressChanged(
-                        seekBar: SeekBar?,
-                        progress: Int,
-                        fromUser: Boolean
-                    ) {
-                        val value = 0.1f + progress / 100f
-
-                        lighting.setBrightness(value)
-
-                        brightnessValue.text =
-                            "${(value * 100).toInt()}%"
-                    }
-
-                    override fun onStartTrackingTouch(
-                        seekBar: SeekBar?
-                    ) {}
-
-                    override fun onStopTrackingTouch(
-                        seekBar: SeekBar?
-                    ) {}
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(
+                    seekBar: SeekBar?,
+                    progress: Int,
+                    fromUser: Boolean
+                ) {
+                    val value = 0.1f + progress / 100f
+                    lighting.setBrightness(value)
+                    brightnessValue.text = "${(value * 100).toInt()}%"
                 }
-            )
+
+                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+            })
         }
 
         root.addView(brightnessBar)
@@ -287,7 +211,6 @@ object RgbControls {
         )
 
         colorOptions.forEach { (label, color) ->
-
             val button = makeButton(context, label)
 
             button.setOnClickListener {
@@ -297,17 +220,8 @@ object RgbControls {
 
             colors.addView(
                 button,
-                LinearLayout.LayoutParams(
-                    0,
-                    dp(context, 40),
-                    1f
-                ).apply {
-                    setMargins(
-                        dp(context, 2),
-                        0,
-                        dp(context, 2),
-                        0
-                    )
+                LinearLayout.LayoutParams(0, dp(context, 40), 1f).apply {
+                    setMargins(dp(context, 2), 0, dp(context, 2), 0)
                 }
             )
         }
@@ -322,27 +236,16 @@ object RgbControls {
         root: LinearLayout,
         text: String
     ) {
-        root.addView(
-            TextView(context).apply {
-                this.text = text
-                textSize = 12f
-                setTextColor(Color.CYAN)
-                typeface = Typeface.DEFAULT_BOLD
-                setPadding(
-                    0,
-                    dp(context, 10),
-                    0,
-                    dp(context, 3)
-                )
-            }
-        )
+        root.addView(TextView(context).apply {
+            this.text = text
+            textSize = 12f
+            setTextColor(Color.CYAN)
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(0, dp(context, 10), 0, dp(context, 3))
+        })
     }
 
-    private fun makeButton(
-        context: Context,
-        label: String
-    ): Button {
-
+    private fun makeButton(context: Context, label: String): Button {
         return Button(context).apply {
             text = label
             textSize = 11f
@@ -356,43 +259,22 @@ object RgbControls {
 
             minHeight = dp(context, 38)
             minimumHeight = dp(context, 38)
-
-            setPadding(
-                dp(context, 4),
-                0,
-                dp(context, 4),
-                0
-            )
+            setPadding(dp(context, 4), 0, dp(context, 4), 0)
         }
     }
 
-    private fun buttonParams(
-        context: Context
-    ): LinearLayout.LayoutParams {
-
-        return LinearLayout.LayoutParams(
-            dp(context, 44),
-            dp(context, 40)
-        )
+    private fun buttonParams(context: Context): LinearLayout.LayoutParams {
+        return LinearLayout.LayoutParams(dp(context, 44), dp(context, 40))
     }
 
-    private fun fullWidthParams(
-        context: Context
-    ): LinearLayout.LayoutParams {
-
+    private fun fullWidthParams(context: Context): LinearLayout.LayoutParams {
         return LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             dp(context, 42)
         )
     }
 
-    private fun dp(
-        context: Context,
-        value: Int
-    ): Int {
-
-        return (
-            value * context.resources.displayMetrics.density
-        ).toInt()
+    private fun dp(context: Context, value: Int): Int {
+        return (value * context.resources.displayMetrics.density).toInt()
     }
 }
