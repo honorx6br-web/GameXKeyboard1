@@ -17,12 +17,29 @@ import android.widget.TextView
 class GameXInputMethodService : InputMethodService() {
 
     private lateinit var keyboard: LinearLayout
+    private lateinit var suggestionBar: LinearLayout
+
     private var shiftEnabled = false
     private var capsLockEnabled = false
     private var lastShiftTapTime = 0L
 
     private val deleteHandler = Handler(Looper.getMainLooper())
     private var deleteLongPressStarted = false
+
+    private val deleteRunnable = object : Runnable {
+        override fun run() {
+            if (deleteLongPressStarted) {
+                deleteOne()
+                deleteHandler.postDelayed(this, 60)
+            }
+        }
+    }
+
+    private val deleteStartRunnable = Runnable {
+        deleteLongPressStarted = true
+        deleteOne()
+        deleteHandler.postDelayed(deleteRunnable, 60)
+    }
 
     private fun deleteOne() {
         val connection = currentInputConnection ?: return
@@ -33,21 +50,8 @@ class GameXInputMethodService : InputMethodService() {
         } else {
             connection.deleteSurroundingText(1, 0)
         }
-    }
 
-    private val deleteStartRunnable = Runnable {
-        deleteLongPressStarted = true
-        deleteOne()
-        deleteHandler.postDelayed(deleteRunnable, 60)
-    }
-
-    private val deleteRunnable = object : Runnable {
-        override fun run() {
-            if (deleteLongPressStarted) {
-                deleteOne()
-                deleteHandler.postDelayed(this, 60)
-            }
-        }
+        refreshSuggestions()
     }
 
     private fun dp(value: Int): Int {
@@ -82,25 +86,112 @@ class GameXInputMethodService : InputMethodService() {
         KeyboardEngine.getRows().forEach { keys ->
             addRow(keys, 73)
         }
+
+        refreshSuggestions()
     }
 
     private fun addSuggestionBar() {
-        val bar = TextView(this).apply {
-            text = "Suggestions"
-            textSize = 14f
-            setTextColor(Color.LTGRAY)
+        suggestionBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(10), 0, dp(10), 0)
             setBackgroundColor(Color.rgb(18, 18, 32))
+            setPadding(dp(5), 0, dp(5), 0)
         }
 
         keyboard.addView(
-            bar,
+            suggestionBar,
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 dp(59)
             )
         )
+    }
+
+    private fun refreshSuggestions() {
+        if (!::suggestionBar.isInitialized) return
+
+        suggestionBar.removeAllViews()
+
+        val word = getCurrentWord()
+
+        val suggestions = if (word.isNotEmpty()) {
+            SuggestionEngine.suggest(word, 3)
+        } else {
+            emptyList()
+        }
+
+        if (suggestions.isEmpty()) {
+            val placeholder = TextView(this).apply {
+                text = "Suggestions"
+                textSize = 14f
+                setTextColor(Color.LTGRAY)
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(8), 0, dp(8), 0)
+            }
+
+            suggestionBar.addView(
+                placeholder,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+            )
+
+            return
+        }
+
+        suggestions.forEach { suggestion ->
+            val suggestionView = TextView(this).apply {
+                text = suggestion
+                textSize = 16f
+                setTextColor(Color.WHITE)
+                typeface = Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER
+                setPadding(dp(12), 0, dp(12), 0)
+
+                setOnClickListener {
+                    replaceCurrentWord(suggestion)
+                }
+            }
+
+            suggestionBar.addView(
+                suggestionView,
+                LinearLayout.LayoutParams(
+                    0,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    1f
+                )
+            )
+        }
+    }
+
+    private fun getCurrentWord(): String {
+        val connection = currentInputConnection ?: return ""
+
+        val beforeCursor = connection.getTextBeforeCursor(50, 0)?.toString()
+            ?: return ""
+
+        return Regex("[A-Za-z]+$")
+            .find(beforeCursor)
+            ?.value ?: ""
+    }
+
+    private fun replaceCurrentWord(replacement: String) {
+        val connection = currentInputConnection ?: return
+        val currentWord = getCurrentWord()
+
+        if (currentWord.isEmpty()) return
+
+        val finalWord = if (currentWord.first().isUpperCase()) {
+            replacement.replaceFirstChar { it.uppercase() }
+        } else {
+            replacement
+        }
+
+        connection.deleteSurroundingText(currentWord.length, 0)
+        connection.commitText(finalWord, 1)
+
+        refreshSuggestions()
     }
 
     private fun addToolbar() {
@@ -269,14 +360,17 @@ class GameXInputMethodService : InputMethodService() {
                 val connection = currentInputConnection ?: return
 
                 when (key) {
-                    KeyboardLayout.KEY_DELETE ->
-                        deleteOne()
+                    KeyboardLayout.KEY_DELETE -> deleteOne()
 
-                    KeyboardLayout.KEY_ENTER ->
+                    KeyboardLayout.KEY_ENTER -> {
                         connection.commitText("\n", 1)
+                        refreshSuggestions()
+                    }
 
-                    KeyboardLayout.KEY_SPACE ->
+                    KeyboardLayout.KEY_SPACE -> {
                         connection.commitText(" ", 1)
+                        refreshSuggestions()
+                    }
 
                     else -> {
                         val output = if (
@@ -293,6 +387,8 @@ class GameXInputMethodService : InputMethodService() {
                         ) {
                             shiftEnabled = false
                             renderKeyboard()
+                        } else {
+                            refreshSuggestions()
                         }
                     }
                 }
