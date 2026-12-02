@@ -11,6 +11,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
 import android.widget.LinearLayout
 import android.widget.TextView
 
@@ -18,6 +19,7 @@ class GameXInputMethodService : InputMethodService() {
 
     private lateinit var keyboard: LinearLayout
     private lateinit var suggestionBar: LinearLayout
+    private lateinit var clipboardHistory: ClipboardHistory
 
     private var shiftEnabled = false
     private var capsLockEnabled = false
@@ -41,6 +43,12 @@ class GameXInputMethodService : InputMethodService() {
         deleteHandler.postDelayed(deleteRunnable, 60)
     }
 
+    private fun ensureClipboardHistory() {
+        if (!::clipboardHistory.isInitialized) {
+            clipboardHistory = ClipboardHistory(this)
+        }
+    }
+
     private fun deleteOne() {
         val connection = currentInputConnection ?: return
         val selectedText = connection.getSelectedText(0)
@@ -59,6 +67,8 @@ class GameXInputMethodService : InputMethodService() {
     }
 
     override fun onCreateInputView(): View {
+        ensureClipboardHistory()
+
         keyboard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -68,6 +78,19 @@ class GameXInputMethodService : InputMethodService() {
 
         renderKeyboard()
         return keyboard
+    }
+
+    override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
+        super.onStartInputView(info, restarting)
+        ensureClipboardHistory()
+        clipboardHistory.startMonitoring()
+    }
+
+    override fun onFinishInputView(finishingInput: Boolean) {
+        if (::clipboardHistory.isInitialized) {
+            clipboardHistory.stopMonitoring()
+        }
+        super.onFinishInputView(finishingInput)
     }
 
     private fun renderKeyboard() {
@@ -88,6 +111,46 @@ class GameXInputMethodService : InputMethodService() {
         }
 
         refreshSuggestions()
+    }
+
+    private fun showClipboardPanel() {
+        ensureClipboardHistory()
+        keyboard.removeAllViews()
+
+        val clipboardView = ClipboardLayout.create(
+            context = this,
+            items = clipboardHistory.getItems(),
+            onPaste = { text ->
+                val connection = currentInputConnection
+                if (connection != null) {
+                    connection.commitText(text, 1)
+                    renderKeyboard()
+                }
+            },
+            onPin = { text ->
+                clipboardHistory.togglePin(text)
+                showClipboardPanel()
+            },
+            onDelete = { text ->
+                clipboardHistory.delete(text)
+                showClipboardPanel()
+            },
+            onClear = {
+                clipboardHistory.clearUnpinned()
+                showClipboardPanel()
+            },
+            onClose = {
+                renderKeyboard()
+            }
+        )
+
+        keyboard.addView(
+            clipboardView,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
     }
 
     private fun addSuggestionBar() {
@@ -197,8 +260,9 @@ class GameXInputMethodService : InputMethodService() {
     private fun addToolbar() {
         val toolbar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
+            gravity = Gravity.CENTER_VERTICAL
             setBackgroundColor(Color.rgb(22, 22, 38))
+            setPadding(dp(6), 0, dp(6), 0)
         }
 
         val title = TextView(this).apply {
@@ -209,11 +273,34 @@ class GameXInputMethodService : InputMethodService() {
             gravity = Gravity.CENTER
         }
 
+        val clipboardButton = TextView(this).apply {
+            text = "📋"
+            textSize = 23f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(45, 45, 78))
+                cornerRadius = dp(8).toFloat()
+            }
+            setOnClickListener {
+                showClipboardPanel()
+            }
+        }
+
         toolbar.addView(
             title,
             LinearLayout.LayoutParams(
+                0,
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
+                1f
+            )
+        )
+
+        toolbar.addView(
+            clipboardButton,
+            LinearLayout.LayoutParams(
+                dp(48),
+                dp(43)
             )
         )
 
@@ -400,6 +487,11 @@ class GameXInputMethodService : InputMethodService() {
         deleteLongPressStarted = false
         deleteHandler.removeCallbacks(deleteStartRunnable)
         deleteHandler.removeCallbacks(deleteRunnable)
+
+        if (::clipboardHistory.isInitialized) {
+            clipboardHistory.stopMonitoring()
+        }
+
         super.onDestroy()
     }
 }
