@@ -1,4 +1,3 @@
-
 package com.gamex.keyboard
 
 import android.animation.ValueAnimator
@@ -8,6 +7,8 @@ import android.graphics.Color
 import android.view.animation.LinearInterpolator
 import kotlin.math.sin
 import kotlin.math.abs
+import kotlin.math.sqrt
+import kotlin.math.exp
 
 enum class RgbEffect {
     RAINBOW,
@@ -98,50 +99,86 @@ class RgbLighting(
         if (keyIndex !in positions.indices) return
 
         waveAnimator?.cancel()
+        waveAnimator = null
 
         val origin = positions[keyIndex]
-        val radius = 3
 
+        // Maximum spread: approximately 3 key spaces
+        val radius = 3.0f
+
+        // Width of the moving light ring
+        val ringWidth = 0.55f
+
+        // Duration of the ripple
         waveAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
 
-            duration = 850L
+            duration = 1200L
             interpolator = LinearInterpolator()
 
             addUpdateListener { animation ->
 
-                val progress = animation.animatedValue as Float
+                val progress =
+                    animation.animatedValue as Float
+
+                val waveFront = progress * radius
+
                 val waveColors = mutableMapOf<Int, Int>()
 
                 positions.forEachIndexed { index, position ->
 
-                    val distance =
-                        abs(position.first - origin.first) +
-                        abs(position.second - origin.second)
+                    val dx =
+                        (position.second - origin.second).toFloat()
+
+                    val dy =
+                        (position.first - origin.first).toFloat()
+
+                    // Real circular distance
+                    val distance = sqrt(
+                        dx * dx + dy * dy
+                    )
 
                     if (distance > radius) {
                         return@forEachIndexed
                     }
 
-                    val startPoint = distance * 0.16f
+                    // Moving circular ring
+                    val difference =
+                        abs(distance - waveFront)
 
-                    val localProgress =
-                        (progress - startPoint) / 0.55f
+                    val ringIntensity = exp(
+                        -(difference * difference) /
+                            (2f * ringWidth * ringWidth)
+                    )
 
-                    if (localProgress !in 0f..1f) {
+                    // Soft light trail behind the ring
+                    val age = waveFront - distance
+
+                    val trailIntensity =
+                        if (age >= 0f) {
+                            exp(-age / 0.85f) * 0.42f
+                        } else {
+                            0f
+                        }
+
+                    val intensity = maxOf(
+                        ringIntensity,
+                        trailIntensity
+                    ).coerceIn(0f, 1f)
+
+                    if (intensity < 0.06f) {
                         return@forEachIndexed
                     }
 
-                    val pulse = sin(
-                        localProgress * Math.PI
-                    ).toFloat().coerceIn(0f, 1f)
-
-                    val hue = 210f + localProgress * 110f
+                    // Blue -> Purple -> Pink gradient
+                    val hue =
+                        210f + (distance / radius) * 110f
 
                     val color = Color.HSVToColor(
                         floatArrayOf(
-                            hue.coerceAtMost(320f),
-                            0.9f,
-                            (pulse * brightness).coerceIn(0f, 1f)
+                            hue.coerceIn(210f, 320f),
+                            0.95f,
+                            (intensity * brightness)
+                                .coerceIn(0f, 1f)
                         )
                     )
 
