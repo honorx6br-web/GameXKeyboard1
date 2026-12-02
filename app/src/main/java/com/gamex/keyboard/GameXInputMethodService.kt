@@ -1,3 +1,4 @@
+
 package com.gamex.keyboard
 
 import android.inputmethodservice.InputMethodService
@@ -74,12 +75,12 @@ class GameXInputMethodService : InputMethodService() {
         if (KeyboardEngine.currentMode == KeyboardMode.LETTERS) {
             addRow(
                 listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0"),
-                66
+                73
             )
         }
 
         KeyboardEngine.getRows().forEach { keys ->
-            addRow(keys, 66)
+            addRow(keys, 73)
         }
     }
 
@@ -97,7 +98,7 @@ class GameXInputMethodService : InputMethodService() {
             bar,
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(54)
+                dp(59)
             )
         )
     }
@@ -129,7 +130,7 @@ class GameXInputMethodService : InputMethodService() {
             toolbar,
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(52)
+                dp(57)
             )
         )
     }
@@ -156,7 +157,7 @@ class GameXInputMethodService : InputMethodService() {
 
             val keyView = TextView(this).apply {
                 text = displayKey
-                textSize = if (key.length == 1 && key[0].isDigit()) 26f else 25f
+                textSize = if (key.length == 1 && key[0].isDigit()) 29f else 28f
                 setTextColor(Color.WHITE)
                 typeface = Typeface.DEFAULT_BOLD
                 gravity = Gravity.CENTER
@@ -179,7 +180,7 @@ class GameXInputMethodService : InputMethodService() {
 
                 layoutParams = LinearLayout.LayoutParams(
                     0,
-                    dp(58),
+                    dp(64),
                     keyWeight(key)
                 ).apply {
                     setMargins(dp(2), dp(3), dp(2), dp(3))
